@@ -22,7 +22,7 @@ const (
 	SUITE   = "Owl Cron Suite"
 	TAGLINE = "Cron Builder/Validator/Explainer"
 	SUBLINE = "Build · Validate · Explain · Next-Runs · Audit · Convert · Grade"
-	VERSION = "1.0"
+	VERSION = "1.0.1"
 )
 
 // ---------------------------------------------------------------------------
