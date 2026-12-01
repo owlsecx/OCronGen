@@ -130,7 +130,21 @@ func main() {
 	lintF := fs.Bool("lint", false, "")
 	normalizeF := fs.Bool("normalize", false, "")
 	dstF := fs.Bool("dst", false, "")
-	if err := fs.Parse(os.Args[1:]); err != nil {
+	// --build takes the five field tokens that follow it (M H DOM MON DOW).
+	args := os.Args[1:]
+	var buildToks []string
+	for i, a := range args {
+		if a == "--build" || a == "-build" {
+			if i+5 >= len(args) {
+				errMsg("--build needs 5 field tokens: M H DOM MON DOW")
+				os.Exit(2)
+			}
+			buildToks = append(buildToks, args[i+1:i+6]...)
+			args = append(append([]string{}, args[:i]...), args[i+6:]...)
+			break
+		}
+	}
+	if err := fs.Parse(args); err != nil {
 		if err == flag.ErrHelp {
 			return
 		}
@@ -210,7 +224,9 @@ func main() {
 		}
 		expr = t.expr
 	}
-	if buildMin != "" {
+	if buildToks != nil {
+		expr = buildCron(orStar(buildToks[0]), orStar(buildToks[1]), orStar(buildToks[2]), orStar(buildToks[3]), orStar(buildToks[4]))
+	} else if buildMin != "" {
 		expr = buildCron(orStar(buildMin), orStar(buildHour), orStar(buildDom), orStar(buildMon), orStar(buildDow))
 	}
 	if expr == "" {
