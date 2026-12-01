@@ -1,0 +1,8 @@
+# compiled binary
+/OCronGen
+
+# build output
+dist/
+build/
+*.test
+*.out
