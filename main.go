@@ -320,7 +320,7 @@ func main() {
 		}
 		return
 	}
-	rep := buildReport(ce, loc, nextN)
+	rep := buildReport(ce, loc, nextN, start)
 	lastReport = rep
 	_ = emit(rep, format, output)
 }

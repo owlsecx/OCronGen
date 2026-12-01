@@ -117,7 +117,7 @@ func tuiParse() {
 	for _, w := range ce.Warnings {
 		warnMsg(w)
 	}
-	lastReport = buildReport(ce, time.Local, 5)
+	lastReport = buildReport(ce, time.Local, 5, time.Now())
 	fmt.Println()
 	showFindingsTUI(lastReport)
 	pause()
@@ -181,7 +181,7 @@ func tuiBuild() {
 	} else {
 		lastExpr = ce
 		info(ce.Explain())
-		lastReport = buildReport(ce, time.Local, 5)
+		lastReport = buildReport(ce, time.Local, 5, time.Now())
 	}
 	pause()
 }

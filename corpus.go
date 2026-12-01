@@ -150,8 +150,8 @@ func describeFrequency(perDay float64) string {
 }
 
 // nextRunOrNever returns the next run formatted, or a sentinel.
-func nextRunOrNever(ce *CronExpr, loc *time.Location) string {
-	runs := ce.NextN(time.Now(), 1, loc)
+func nextRunOrNever(ce *CronExpr, loc *time.Location, from time.Time) string {
+	runs := ce.NextN(from, 1, loc)
 	if len(runs) == 0 {
 		return "(none in search window)"
 	}

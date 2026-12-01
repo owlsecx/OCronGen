@@ -39,7 +39,7 @@ func runDemo(format, output string) {
 		for _, t := range runs {
 			info("  next: " + t.Format("2006-01-02 15:04 MST"))
 		}
-		sub := buildReport(ce, loc, 0)
+		sub := buildReport(ce, loc, 0, time.Now())
 		for _, f := range sub.Findings {
 			if f.Severity != "INFO" {
 				agg.Findings = append(agg.Findings, f)

@@ -11,7 +11,7 @@ import (
 // Report builder
 // ---------------------------------------------------------------------------
 
-func buildReport(ce *CronExpr, loc *time.Location, nextN int) *Report {
+func buildReport(ce *CronExpr, loc *time.Location, nextN int, from time.Time) *Report {
 	r := newReport(ce.Raw)
 	r.Stats = append(r.Stats, KV{"expression", ce.Raw})
 	if ce.Macro != "" {
@@ -26,9 +26,9 @@ func buildReport(ce *CronExpr, loc *time.Location, nextN int) *Report {
 	if isBusinessHoursOnly(ce) {
 		r.Stats = append(r.Stats, KV{"business_hours_only", "yes"})
 	}
-	r.Stats = append(r.Stats, KV{"next_run", nextRunOrNever(ce, loc)})
-	if runs1 := ce.NextN(time.Now(), 1, loc); len(runs1) > 0 {
-		r.Stats = append(r.Stats, KV{"time_to_next", humanDuration(time.Until(runs1[0]))})
+	r.Stats = append(r.Stats, KV{"next_run", nextRunOrNever(ce, loc, from)})
+	if runs1 := ce.NextN(from, 1, loc); len(runs1) > 0 {
+		r.Stats = append(r.Stats, KV{"time_to_next", humanDuration(runs1[0].Sub(from))})
 	}
 	r.Stats = append(r.Stats, KV{"est_runs_per_week", fmt.Sprintf("%.0f", runsPerWeek(ce))})
 	r.Stats = append(r.Stats, KV{"est_runs_per_year", fmt.Sprintf("%.0f", runsPerYear(ce))})
@@ -57,7 +57,7 @@ func buildReport(ce *CronExpr, loc *time.Location, nextN int) *Report {
 			Description: w, ATTCK: []string{"T1053.003"}})
 	}
 	if nextN > 0 && ce.Macro != "@reboot" {
-		runs := ce.NextN(time.Now(), nextN, loc)
+		runs := ce.NextN(from, nextN, loc)
 		for i, t := range runs {
 			r.Stats = append(r.Stats, KV{fmt.Sprintf("next_%d", i+1), t.Format("2006-01-02 15:04:05 MST")})
 		}
@@ -105,7 +105,7 @@ func crontabReport(entries []crontabEntry, loc *time.Location) *Report {
 		case e.Parsed != nil:
 			jobs++
 			totalFreq += e.Parsed.FrequencyEstimate()
-			sub := buildReport(e.Parsed, loc, 0)
+			sub := buildReport(e.Parsed, loc, 0, time.Now())
 			for _, f := range sub.Findings {
 				if f.Severity == "INFO" {
 					continue
