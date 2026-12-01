@@ -35,7 +35,12 @@ func parseCrontab(data string, quartz bool) []crontabEntry {
 			continue
 		}
 		fields := strings.Fields(s)
-		if len(fields) < 6 {
+		minFields := 6
+		if strings.HasPrefix(fields[0], "@") {
+			// an @macro replaces the five time fields, so "@daily cmd" is complete
+			minFields = 2
+		}
+		if len(fields) < minFields {
 			out = append(out, crontabEntry{Line: i + 1, Expr: s, Error: "too few fields"})
 			continue
 		}
