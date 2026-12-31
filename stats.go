@@ -87,47 +87,39 @@ func calendarHeatmap(ce *CronExpr, year int, month time.Month, loc *time.Locatio
 	return b.String()
 }
 
-// toSystemdOnCalendar converts a simple cron to a systemd OnCalendar= string
-// when the mapping is unambiguous; otherwise returns an explanation.
+// toSystemdOnCalendar writes the OnCalendar= values, one per line.
 func toSystemdOnCalendar(ce *CronExpr) (string, string) {
 	if ce.Macro == "@reboot" {
 		return "", "Use a systemd oneshot with WantedBy=multi-user.target instead of @reboot."
 	}
-	if ce.HasSec {
-		return "", "systemd OnCalendar has second precision via forms like *-*-* *:*:00; conversion skipped for dense second fields."
-	}
-	min := ce.field(fkMinute)
-	hour := ce.field(fkHour)
-	dom := ce.field(fkDom)
-	mon := ce.field(fkMonth)
-	dow := ce.field(fkDow)
-	// only handle simple single-value / * cases cleanly
-	single := func(fs *fieldSet) (string, bool) {
-		if fs.any {
-			return "*", true
+	list := func(k fieldKind, unset string) string {
+		f := ce.field(k)
+		if f == nil {
+			return unset
 		}
-		if len(fs.values) == 1 {
-			return strconv.Itoa(fs.values[0]), true
+		if f.any {
+			return "*"
 		}
-		return "", false
-	}
-	mi, ok1 := single(min)
-	ho, ok2 := single(hour)
-	d, ok3 := single(dom)
-	mo, ok4 := single(mon)
-	if !(ok1 && ok2 && ok3 && ok4) {
-		return "", "Expression uses lists/ranges/steps — write OnCalendar manually or split into multiple unit drop-ins."
-	}
-	dowPart := ""
-	if !dow.any {
-		if len(dow.values) == 1 {
-			dowPart = dowName(dow.values[0])[:3] + " "
-		} else {
-			return "", "Multiple DOW values — use multiple OnCalendar= lines."
+		var v []string
+		for _, n := range f.values {
+			v = append(v, pad2(strconv.Itoa(n)))
 		}
+		return strings.Join(v, ",")
 	}
-	// systemd: Dow YYYY-MM-DD HH:MM:SS
-	cal := fmt.Sprintf("%s*-%s-%s %s:%s:00", dowPart, pad2(mo), pad2(d), pad2(ho), pad2(mi))
+	if strings.ContainsAny(rawField(ce, fkDom, "*"), "LW") || strings.ContainsAny(rawField(ce, fkDow, "*"), "L#") {
+		return "", "systemd has no form for L, W and # of Quartz."
+	}
+	clock := list(fkHour, "*") + ":" + list(fkMinute, "*") + ":" + list(fkSecond, "00")
+	dom, month, dow := list(fkDom, "*"), list(fkMonth, "*"), ce.field(fkDow)
+	days := ""
+	if dow != nil && !dow.any {
+		days = strings.Join(dayRuns(dow, func(d int) string { return dowName(d)[:3] }, ".."), ",") + " "
+	}
+	if days != "" && dom != "*" {
+		return "*-" + month + "-" + dom + " " + clock + "\nOnCalendar=" + days + "*-" + month + "-* " + clock,
+			"cron runs when the day of the month OR the day of the week fits: put both lines into the same [Timer]."
+	}
+	cal := days + "*-" + month + "-" + dom + " " + clock
 	return cal, "Map to a systemd timer with OnCalendar=" + cal
 }
 

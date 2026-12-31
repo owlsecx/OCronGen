@@ -1,6 +1,7 @@
 package main
 
 import (
+	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -13,10 +14,52 @@ type crontabEntry struct {
 	Line    int
 	Expr    string
 	Command string
+	User    string // only in a system crontab
 	Comment string
 	Env     bool
 	Parsed  *CronExpr
 	Error   string
+}
+
+// systemCrontab says whether the sixth field is a user: /etc/crontab, files of
+// cron.d, or a file in which every job names root or a service account there.
+func systemCrontab(path, data string) bool {
+	if filepath.Base(filepath.Dir(path)) == "cron.d" || filepath.Base(path) == "crontab" {
+		return true
+	}
+	jobs := 0
+	for _, ln := range strings.Split(data, "\n") {
+		f := strings.Fields(ln)
+		at := 5
+		if len(f) > 0 && strings.HasPrefix(f[0], "@") {
+			at = 1
+		}
+		if len(f) <= at+1 || strings.HasPrefix(f[0], "#") || strings.Contains(f[0], "=") {
+			continue
+		}
+		jobs++
+		switch f[at] {
+		case "root", "nobody", "daemon", "www-data", "postgres", "mysql", "list", "man", "backup":
+		default:
+			return false
+		}
+	}
+	return jobs > 0
+}
+
+// dropUser takes the user field out of the jobs of a system crontab.
+func dropUser(ents []crontabEntry) []crontabEntry {
+	for i := range ents {
+		f := strings.Fields(ents[i].Command)
+		switch {
+		case ents[i].Parsed == nil:
+		case len(f) < 2:
+			ents[i].Parsed, ents[i].Error = nil, "too few fields (a system crontab names a user before the command)"
+		default:
+			ents[i].User, ents[i].Command = f[0], strings.TrimSpace(ents[i].Command[len(f[0]):])
+		}
+	}
+	return ents
 }
 
 func parseCrontab(data string, quartz bool) []crontabEntry {

@@ -1,6 +1,8 @@
 package main
 
-import "time"
+import (
+	"time"
+)
 
 // ---------------------------------------------------------------------------
 // Anomaly / risk checks

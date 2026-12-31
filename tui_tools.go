@@ -114,7 +114,7 @@ func tuiDST() {
 			return
 		}
 	}
-	for _, l := range dstWarnings(lastExpr, loc) {
+	for _, l := range dstWarnings(lastExpr, loc, time.Now()) {
 		if strings.HasPrefix(strings.TrimSpace(l), "→") {
 			info(l)
 		} else {

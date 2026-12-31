@@ -22,7 +22,7 @@ const (
 	SUITE   = "Owl Cron Suite"
 	TAGLINE = "Cron Builder/Validator/Explainer"
 	SUBLINE = "Build · Validate · Explain · Next-Runs · Audit · Convert · Grade"
-	VERSION = "1.0"
+	VERSION = "2.0.0"
 )
 
 // ---------------------------------------------------------------------------
@@ -47,6 +47,7 @@ func usage() {
 	})
 	printHelpSection("CRONTAB FILE", []string{
 		"--crontab FILE     parse+audit a full crontab file",
+		"--system           the file has a user field (found by itself for /etc/crontab, cron.d)",
 	})
 	printHelpSection("REFERENCE", []string{
 		"--templates        list common schedule templates",
@@ -68,7 +69,7 @@ func usage() {
 		"--convert TARGET   systemd | quartz | k8s | actions | jenkins | aws",
 	})
 	printHelpSection("REPORTING", []string{
-		"--format FMT       txt|md|json|csv|sarif",
+		"--format FMT       txt|md|json|csv|sarif|html (default: by the ending of --output)",
 		"--output FILE      write report to FILE",
 		"--no-color",
 	})
@@ -113,7 +114,7 @@ func main() {
 	fs.StringVar(&buildDom, "build-dom", "", "")
 	fs.StringVar(&buildMon, "build-mon", "", "")
 	fs.StringVar(&buildDow, "build-dow", "", "")
-	fs.StringVar(&format, "format", "txt", "")
+	fs.StringVar(&format, "format", "", "")
 	fs.StringVar(&output, "output", "", "")
 	fs.BoolVar(&nocolor, "no-color", false, "")
 	fs.BoolVar(&demo, "demo", false, "")
@@ -130,6 +131,7 @@ func main() {
 	lintF := fs.Bool("lint", false, "")
 	normalizeF := fs.Bool("normalize", false, "")
 	dstF := fs.Bool("dst", false, "")
+	systemCronF := fs.Bool("system", false, "")
 	// --build takes the five field tokens that follow it (M H DOM MON DOW).
 	args := os.Args[1:]
 	var buildToks []string
@@ -153,6 +155,12 @@ func main() {
 	}
 	if nocolor {
 		noColor = true
+	}
+	if f, err := chooseFormat(format, output); err != nil {
+		errMsg(err.Error())
+		os.Exit(2)
+	} else {
+		format = f
 	}
 	loc := time.Local
 	if tz != "" {
@@ -212,8 +220,19 @@ func main() {
 			os.Exit(1)
 		}
 		ents := parseCrontab(string(data), quartz)
+		if *systemCronF || systemCrontab(crontab, string(data)) {
+			ents = dropUser(ents)
+		}
+		if !hasJobs(ents) {
+			errMsg("not graded: " + crontab + " holds no cron job")
+			os.Exit(1)
+		}
 		rep := crontabReport(ents, loc)
-		_ = emit(rep, format, output)
+		rep.Target = crontab
+		if err := emit(rep, format, output); err != nil {
+			errMsg(err.Error())
+			os.Exit(1)
+		}
 		return
 	}
 	if template != "" {
@@ -331,14 +350,17 @@ func main() {
 	}
 	if *dstF {
 		banner()
-		for _, l := range dstWarnings(ce, loc) {
+		for _, l := range dstWarnings(ce, loc, start) {
 			info(l)
 		}
 		return
 	}
 	rep := buildReport(ce, loc, nextN, start)
 	lastReport = rep
-	_ = emit(rep, format, output)
+	if err := emit(rep, format, output); err != nil {
+		errMsg(err.Error())
+		os.Exit(1)
+	}
 }
 
 func orStar(s string) string {

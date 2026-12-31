@@ -1,7 +1,6 @@
 package main
 
 import (
-	"strconv"
 	"strings"
 )
 
@@ -30,31 +29,63 @@ func convertTo(ce *CronExpr, target string) (string, []string) {
 	}
 }
 
-func quartzDow(s string, notes *[]string) string {
-	if strings.ContainsAny(s, "/-,") {
-		*notes = append(*notes, "day-of-week '"+s+"' kept verbatim — verify Quartz numbering (1=SUN..7=SAT).")
-		return s
-	}
-	if v, err := strconv.Atoi(s); err == nil {
-		return strconv.Itoa((v % 7) + 1) // cron 0-6 (SUN=0) → Quartz 1-7 (SUN=1)
-	}
-	return strings.ToUpper(s)
+// quartzDow writes the days by name: cron counts SUN=0, Quartz and AWS SUN=1,
+// but MON or MON-FRI mean the same everywhere.
+func quartzDow(f *fieldSet) string {
+	name := func(d int) string { return strings.ToUpper(dowName(d)[:3]) }
+	return strings.Join(dayRuns(f, name, "-"), ",")
 }
 
-// quartzDayFields resolves the Quartz/AWS "exactly one of DOM/DOW is ?" rule.
-func quartzDayFields(dom, dow string, notes *[]string) (string, string) {
-	switch {
-	case dom == "*" && dow == "*":
-		return "*", "?"
-	case dom != "*" && dow == "*":
-		return dom, "?"
-	case dom == "*" && dow != "*":
-		return "?", quartzDow(dow, notes)
-	default:
-		*notes = append(*notes, "cannot OR day-of-month and day-of-week — set day-of-week to '?' and kept day-of-month.")
-		return dom, "?"
+// dayRuns joins neighbouring days: 1,2,3,4,5 becomes one run MON-FRI.
+func dayRuns(f *fieldSet, name func(int) string, dash string) []string {
+	on := map[int]bool{}
+	for _, v := range f.values {
+		on[v%7] = true
 	}
+	var out []string
+	for d := 0; d < 7; d++ {
+		if !on[d] {
+			continue
+		}
+		end := d
+		for end < 6 && on[end+1] {
+			end++
+		}
+		switch {
+		case end-d >= 2:
+			out = append(out, name(d)+dash+name(end))
+		case end > d:
+			out = append(out, name(d), name(end))
+		default:
+			out = append(out, name(d))
+		}
+		d = end
+	}
+	return out
 }
+
+// quartzDayFields resolves the Quartz/AWS rule that exactly one of day-of-month
+// and day-of-week is "?". Cron runs when either of the two fits, which needs
+// two expressions there.
+func quartzDayFields(ce *CronExpr) [][2]string {
+	dom, dow := rawField(ce, fkDom, "*"), ce.field(fkDow)
+	special := strings.ContainsAny(rawField(ce, fkDow, "*"), "L#") // Quartz forms stay as they are
+	day := func() string {
+		if special {
+			return strings.ToUpper(rawField(ce, fkDow, "*"))
+		}
+		return quartzDow(dow)
+	}
+	switch {
+	case dow == nil || dow.any:
+		return [][2]string{{dom, "?"}}
+	case dom == "*":
+		return [][2]string{{"?", day()}}
+	}
+	return [][2]string{{dom, "?"}, {"?", day()}}
+}
+
+const twoTriggers = "cron runs when the day of the month OR the day of the week fits — this needs both expressions above."
 
 func toQuartz(ce *CronExpr) (string, []string) {
 	if ce.Macro == "@reboot" {
@@ -65,11 +96,16 @@ func toQuartz(ce *CronExpr) (string, []string) {
 	if ce.HasSec {
 		sec = rawField(ce, fkSecond, "0")
 	}
-	dom, dow := quartzDayFields(rawField(ce, fkDom, "*"), rawField(ce, fkDow, "*"), &notes)
-	expr := strings.Join([]string{sec, rawField(ce, fkMinute, "*"), rawField(ce, fkHour, "*"),
-		dom, rawField(ce, fkMonth, "*"), dow}, " ")
-	notes = append(notes, "Quartz order: sec min hour day-of-month month day-of-week [year]; DOW is 1=SUN..7=SAT.")
-	return expr, notes
+	var lines []string
+	for _, d := range quartzDayFields(ce) {
+		lines = append(lines, strings.Join([]string{sec, rawField(ce, fkMinute, "*"), rawField(ce, fkHour, "*"),
+			d[0], rawField(ce, fkMonth, "*"), d[1]}, " "))
+	}
+	if len(lines) > 1 {
+		notes = append(notes, twoTriggers)
+	}
+	notes = append(notes, "Quartz order: sec min hour day-of-month month day-of-week [year].")
+	return strings.Join(lines, "\n"), notes
 }
 
 func toK8sCronJob(ce *CronExpr) (string, []string) {
@@ -138,9 +174,14 @@ func toAWSEventBridge(ce *CronExpr) (string, []string) {
 	if ce.HasSec {
 		notes = append(notes, "EventBridge cron has no seconds field — seconds dropped.")
 	}
-	dom, dow := quartzDayFields(rawField(ce, fkDom, "*"), rawField(ce, fkDow, "*"), &notes)
-	expr := "cron(" + strings.Join([]string{rawField(ce, fkMinute, "*"), rawField(ce, fkHour, "*"),
-		dom, rawField(ce, fkMonth, "*"), dow, "*"}, " ") + ")"
-	notes = append(notes, "AWS: cron(Minutes Hours Day-of-month Month Day-of-week Year), UTC, DOW 1=SUN..7=SAT.")
-	return expr, notes
+	var lines []string
+	for _, d := range quartzDayFields(ce) {
+		lines = append(lines, "cron("+strings.Join([]string{rawField(ce, fkMinute, "*"), rawField(ce, fkHour, "*"),
+			d[0], rawField(ce, fkMonth, "*"), d[1], "*"}, " ")+")")
+	}
+	if len(lines) > 1 {
+		notes = append(notes, twoTriggers)
+	}
+	notes = append(notes, "AWS: cron(Minutes Hours Day-of-month Month Day-of-week Year), UTC.")
+	return strings.Join(lines, "\n"), notes
 }

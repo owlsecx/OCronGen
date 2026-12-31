@@ -209,6 +209,14 @@ func tuiCrontab() {
 		return
 	}
 	ents := parseCrontab(string(data), false)
+	if systemCrontab(path, string(data)) {
+		ents = dropUser(ents)
+	}
+	if !hasJobs(ents) {
+		errMsg("Not graded: there is no cron job in it.")
+		pause()
+		return
+	}
 	lastReport = crontabReport(ents, time.Local)
 	for _, kv := range lastReport.Stats {
 		info(kv.K + " = " + kv.V)
@@ -226,8 +234,11 @@ func tuiExport() {
 		pause()
 		return
 	}
-	f := prompt("format txt/md/json/csv/sarif")
+	f := prompt("format txt/md/json/csv/sarif/html (blank = by the file name)")
 	o := prompt("output file (blank=stdout)")
+	if k, err := chooseFormat(f, o); err == nil {
+		f = k
+	}
 	if err := emit(lastReport, f, o); err != nil {
 		errMsg(err.Error())
 	}

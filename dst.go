@@ -7,12 +7,12 @@ import (
 
 // ---- DST analysis -------------------------------------------------------
 
-func dstWarnings(ce *CronExpr, loc *time.Location) []string {
+func dstWarnings(ce *CronExpr, loc *time.Location, from time.Time) []string {
 	if ce.Macro == "@reboot" {
 		return []string{"@reboot is unaffected by daylight-saving changes."}
 	}
 	var out []string
-	start := time.Now().In(loc)
+	start := from.In(loc)
 	end := start.AddDate(1, 0, 0)
 	_, prevOff := start.Zone()
 	hourF := ce.field(fkHour)
@@ -49,7 +49,7 @@ func dstWarnings(ce *CronExpr, loc *time.Location) []string {
 		prevOff = off
 	}
 	if len(out) == 0 {
-		out = append(out, "No DST transitions affect "+loc.String()+" over the next year.")
+		out = append(out, "No DST transitions affect "+loc.String()+" in the year after "+start.Format("2006-01-02")+".")
 	}
 	return out
 }

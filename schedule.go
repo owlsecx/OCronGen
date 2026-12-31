@@ -1,6 +1,8 @@
 package main
 
-import "time"
+import (
+	"time"
+)
 
 // ---------------------------------------------------------------------------
 // Matching + next-N runs (timezone-aware)

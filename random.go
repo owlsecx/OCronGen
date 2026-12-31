@@ -1,6 +1,8 @@
 package main
 
-import "time"
+import (
+	"time"
+)
 
 // ---------------------------------------------------------------------------
 // Random valid expression generator (for fuzzing / training)

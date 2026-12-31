@@ -68,7 +68,7 @@ func buildReport(ce *CronExpr, loc *time.Location, nextN int, from time.Time) *R
 		}
 	}
 	if nextN > 0 && loc != time.UTC && ce.Macro != "@reboot" {
-		for _, w := range dstWarnings(ce, loc) {
+		for _, w := range dstWarnings(ce, loc, from) {
 			if strings.Contains(w, "SKIPPED") || strings.Contains(w, "TWICE") {
 				r.Notes = append(r.Notes, "DST: "+strings.TrimSpace(w))
 			}
@@ -85,6 +85,15 @@ func boolStr(b bool) string {
 		return "yes"
 	}
 	return "no"
+}
+
+func hasJobs(entries []crontabEntry) bool {
+	for _, e := range entries {
+		if e.Parsed != nil {
+			return true
+		}
+	}
+	return false
 }
 
 func crontabReport(entries []crontabEntry, loc *time.Location) *Report {

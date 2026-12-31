@@ -4,16 +4,16 @@
 Build · Validate · Explain · Next-Runs · Audit · Convert · Grade</p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Platform-Linux-0a0a0a?style=flat-square&labelColor=b30000" alt="Platform Linux"/>
-  <img src="https://img.shields.io/badge/Category-OCore-0a0a0a?style=flat-square&labelColor=b30000" alt="Category OCore"/>
-  <img src="https://img.shields.io/badge/License-GPL--3.0--only-0a0a0a?style=flat-square&labelColor=b30000" alt="License GPL-3.0-only"/>
-  <img src="https://img.shields.io/badge/Go-1.22%2B-0a0a0a?style=flat-square&labelColor=b30000" alt="Go 1.22+"/>
-  <img src="https://img.shields.io/badge/OwlSec-Toolkit-0a0a0a?style=flat-square&labelColor=b30000" alt="OwlSec Toolkit"/>
-  <img src="https://img.shields.io/badge/Version-1.0-0a0a0a?style=flat-square&labelColor=b30000" alt="Version 1.0"/>
+  <img src="https://img.shields.io/badge/Platform-Linux-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/Category-OCore-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/License-GPL--3.0--only-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/Go-1.22%2B-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/OwlSec-Toolkit-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/Version-2.0.0-0a0a0a?style=flat-square&labelColor=b30000"/>
 </p>
 
 <p align="center">
-  <a href="https://github.com/owlsecx/OCronGen/releases/tag/v1.0"><b>⬇️ Download v1.0</b></a> ·
+  <a href="https://github.com/owlsecx/OCronGen/releases/tag/v2.0.0"><b>⬇️ Download v2.0.0</b></a> ·
   <a href="https://owlsec.org"><b>owlsec.org</b></a>
 </p>
 
@@ -76,6 +76,9 @@ a network connection. That is OCronGen.
 - **Reports** as `txt`, `md`, `json`, `csv` or `sarif`
 - **Interactive menu** with 22 options and an in-app help page
 - Standard library only — no third-party modules, a single static binary
+- **HTML report** — one self-contained page, the ending of `--output` decides the format
+- **System crontabs** — the user field of `/etc/crontab` and `cron.d` is recognised (`--system` forces it)
+- **Same days everywhere** — Quartz and AWS get the days by name, systemd gets lists, ranges and steps
 
 ---
 
@@ -89,7 +92,7 @@ a network connection. That is OCronGen.
 ## 📥 Install / Download
 
 **Prebuilt Linux x86-64 binary** — download `OCronGen` from the
-[v1.0 release](https://github.com/owlsecx/OCronGen/releases/tag/v1.0):
+[v2.0.0 release](https://github.com/owlsecx/OCronGen/releases/tag/v2.0.0):
 
 ```bash
 chmod +x OCronGen
@@ -132,6 +135,8 @@ OCronGen --expr '0 0 * * *' --at 2026-03-14T00:00:00Z
 
 # check daylight-saving risks for a timezone
 OCronGen --expr '30 2 * * *' --tz America/New_York --dst
+
+OCronGen --crontab /etc/crontab --output cron.html      # page with all findings
 ```
 
 Run `OCronGen --help` for every flag.
@@ -167,6 +172,7 @@ tui.go           interactive menu and main screens
 tui_tools.go     converter, range, lint and DST screens
 help.go          in-app help pages
 selftest.go      demo and built-in self-tests
+html.go, htmlreport.go   HTML report
 ```
 
 ---

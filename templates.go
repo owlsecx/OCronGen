@@ -1,6 +1,8 @@
 package main
 
-import "strings"
+import (
+	"strings"
+)
 
 // ---------------------------------------------------------------------------
 // Builder helpers + templates
